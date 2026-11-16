@@ -31,4 +31,32 @@ public class Booking
     /// Дата и время обработки брони
     /// </summary>
     public DateTime? ProcessedAt { get; set; }
+
+    /// <summary>
+    /// Подтверждает бронь. Устанавливает статус Confirmed и время обработки.
+    /// </summary>
+    public void Confirm()
+    {
+        // Защита от повторного подтверждения/отклонения
+        if (Status != BookingStatus.Pending)
+            throw new InvalidOperationException(
+                $"Cannot confirm booking in status {Status}. Only Pending bookings can be confirmed.");
+
+        Status = BookingStatus.Confirmed;
+        ProcessedAt = DateTime.UtcNow;
+    }
+
+    /// <summary>
+    /// Отклоняет бронь. Устанавливает статус Rejected и время обработки.
+    /// Используется, например, когда событие было удалено или произошла ошибка.
+    /// </summary>
+    public void Reject()
+    {
+        if (Status != BookingStatus.Pending)
+            throw new InvalidOperationException(
+                $"Cannot reject booking in status {Status}. Only Pending bookings can be rejected.");
+
+        Status = BookingStatus.Rejected;
+        ProcessedAt = DateTime.UtcNow;
+    }
 }

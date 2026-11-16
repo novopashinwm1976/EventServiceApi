@@ -1,5 +1,6 @@
 ﻿using EventServiceApi.Data;
 using EventServiceApi.Data.Enum;
+using EventServiceApi.Data.Models;
 
 using Microsoft.EntityFrameworkCore;
 
@@ -16,6 +17,11 @@ public class BookingBackgroundService(
 {
     private readonly IServiceScopeFactory _scopeFactory = scopeFactory;
     private readonly ILogger<BookingBackgroundService> _logger = logger;
+
+    private readonly SemaphoreSlim _processingSemaphore = new(1, 1);
+
+    private DbSet<Event> _eventStore;
+    private DbSet<Booking> _bookingStore;
 
     private readonly TimeSpan PollInterval = TimeSpan.FromSeconds(2);
     private const int ProcessingDelayMs = 2000;
@@ -36,18 +42,20 @@ public class BookingBackgroundService(
                 try
                 {
                     var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-                    var pendingBookings = await context.Bookings
+                    _bookingStore = context.Bookings;
+                    _eventStore = context.Events;
+                    var pendingBookings = await _bookingStore
                         .Where(b => b.Status == BookingStatus.Pending)
                         .ToListAsync(stoppingToken);
 
-                    foreach (var booking in pendingBookings)
+                    if (pendingBookings.Count > 0)
                     {
-                        await Task.Delay(ProcessingDelayMs, stoppingToken); // имитация внешнего вызова
-                        booking.Status = BookingStatus.Confirmed;
-                        booking.ProcessedAt = DateTime.UtcNow;
+                        // Параллельный запуск обработки всех заявок
+                        var tasks = pendingBookings.Select(async booking => ProcessBookingAsync(booking, stoppingToken));
+                        await Task.WhenAll(tasks);
                     }
 
-                    await context.SaveChangesAsync(stoppingToken);
+                    await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken);
                 }
                 catch (OperationCanceledException)
                 {
@@ -62,4 +70,62 @@ public class BookingBackgroundService(
             await Task.Delay(PollInterval, stoppingToken);
         }
     }
+
+    private async Task ProcessBookingAsync(Booking booking,  CancellationToken stoppingToken)
+    {
+        try
+        {
+            // Имитация внешнего вызова (выполняется параллельно, до захвата семафора)
+            await Task.Delay(1000, stoppingToken);
+
+            // Проверяем существование события (можно без блокировки, так как только читаем)
+            var eventItem = _eventStore.FirstOrDefault(x => x.Id == booking.Id);
+
+            if (eventItem == null)
+            {
+                // Событие удалено — отклоняем бронь
+                booking.Reject();
+                _logger.LogWarning("Event {EventId} not found. Booking {BookingId} rejected.", booking.EventId, booking.Id);
+            }
+            else
+            {
+                // Захватываем семафор перед изменением состояния
+                await _processingSemaphore.WaitAsync(stoppingToken);
+                try
+                {
+                    booking.Confirm();
+                    _bookingStore.Update(booking);
+                    _logger.LogInformation("Booking {BookingId} confirmed.", booking.Id);
+                }
+                finally
+                {
+                    _processingSemaphore.Release();
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Корректно обрабатываем отмену
+            _logger.LogInformation("Processing cancelled for booking {BookingId}.", booking.Id);
+        }
+        catch (Exception ex)
+        {
+            // Неожиданная ошибка — отклоняем бронь и возвращаем место
+            _logger.LogError(ex, "Error processing booking {BookingId}. Rejecting.", booking.Id);
+
+            booking.Reject();
+
+            // Возвращаем место в пул
+            var @event = _eventStore.FirstOrDefault(x => x.Id == booking.EventId);
+            if (@event != null)
+            {
+                @event.ReleaseSeats();
+                _eventStore.Update(@event);
+            }
+
+            _bookingStore.Update(booking);
+        }
+    }
+
+
 }

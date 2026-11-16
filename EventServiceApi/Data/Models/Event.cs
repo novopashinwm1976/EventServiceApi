@@ -7,9 +7,9 @@
 /// <param name="description">Описание события</param>
 /// <param name="startAt">Дата и время начала события</param>
 /// <param name="endAt">Дата и время окончания события</param>
-public class Event(string title, string? description, DateTime? startAt, DateTime? endAt)
+public class Event(string title, string? description, DateTime? startAt, DateTime? endAt, int totalSeats = 100)
 {
-    private int _avaibleSeats;
+    private int _avaibleSeats = totalSeats;
 
     /// <summary>
     /// Идентификатор события
@@ -39,7 +39,7 @@ public class Event(string title, string? description, DateTime? startAt, DateTim
     /// <summary>
     ///  общее количество мест на событии
     /// </summary>
-    public int TotalSeats { get; set; }
+    public int TotalSeats { get; set; } = totalSeats;
 
     /// <summary>
     /// текущее количество свободных мест; при создании равно
@@ -55,12 +55,31 @@ public class Event(string title, string? description, DateTime? startAt, DateTim
         } 
     }
 
+    /// <summary>
+    /// Пытаемся зарезервировать количество мест
+    /// </summary>
+    /// <param name="count"></param>
+    /// <returns></returns>
+    /// <exception cref="ArgumentOutOfRangeException"></exception>
     public bool TryReserveSeats(int count = 1)
     {
-        if (count <= 0) throw new ArgumentOutOfRangeException(nameof(count));
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(count);
         if (_avaibleSeats < count) return false;
 
-        Interlocked.Add(ref _avaibleSeats, count);
+        Interlocked.Add(ref _avaibleSeats, -count);
         return true;
+    }
+
+    /// <summary>
+    /// Освобождает указанное количество мест (например, при отмене брони).
+    /// </summary>
+    public void ReleaseSeats(int count = 1)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(count);
+
+        Interlocked.Add(ref _avaibleSeats, count);
+
+        if (_avaibleSeats > TotalSeats)
+            _avaibleSeats = TotalSeats; // защита от переполнения
     }
 }

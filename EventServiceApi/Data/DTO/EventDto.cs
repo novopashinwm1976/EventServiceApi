@@ -34,6 +34,7 @@ public class EventDto : IValidatableObject
     /// Общее количество мест
     /// </summary>
     [Required(ErrorMessage = "Общее количество мест обязательно для заполнения")]
+    [Range(1, int.MaxValue, ErrorMessage = "Количество мест должно быть больше нуля")]
     public int? TotalSeats { get; set; }
 
     /// <inheritdoc />

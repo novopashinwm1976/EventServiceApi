@@ -20,7 +20,7 @@ public class BookingService(AppDbContext context, ILogger<BookingService> logger
     private readonly AppDbContext _context = context;
     private readonly ILogger<BookingService> _logger = logger;
 
-    private readonly object _bookingLock = new();
+    private static readonly object _bookingLock = new();
 
     /// <summary>
     /// Создание бронирования для события
@@ -35,7 +35,7 @@ public class BookingService(AppDbContext context, ILogger<BookingService> logger
 
             var eventEntity = _context.Events.FirstOrDefault(x => x.Id == eventId);
             if (eventEntity is null)
-                throw new NotFoundException("");
+                throw new NotFoundException($"Событие с id {eventId} не найдено");
 
             if (!eventEntity.TryReserveSeats(1))
                 throw new NoAvailableSeatsException();

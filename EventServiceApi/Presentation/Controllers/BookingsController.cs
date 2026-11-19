@@ -26,13 +26,12 @@ public class BookingsController(IBookingService _bookingService) : ControllerBas
     [HttpPost("events/{id:guid}/book")]
     [ProducesResponseType(typeof(BookingResponse), StatusCodes.Status202Accepted)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> CreateBooking(Guid id, CancellationToken ct)
     {
         var booking = await _bookingService.CreateBookingAsync(id, ct);
-        if (booking is null) return NotFound();
-
         // AcceptedAtAction: 202 + Location: /bookings/{bookingId}
-        return AcceptedAtAction(nameof(GetBooking), new { id = booking.Id }, ConvertToBookingResponse(booking));
+        return AcceptedAtAction(nameof(GetBooking), new { id = booking?.Id  }, ConvertToBookingResponse(booking));
     }
 
     /// <summary>
@@ -51,7 +50,7 @@ public class BookingsController(IBookingService _bookingService) : ControllerBas
         return booking is null ? NotFound() : Ok(ConvertToBookingResponse(booking));
     }
 
-    private BookingResponse? ConvertToBookingResponse(Booking booking)
+    private BookingResponse? ConvertToBookingResponse(Booking? booking)
     {
         return booking is null ? null : new BookingResponse(booking.Id, booking.EventId, booking.Status.ToString(), booking.CreatedAt);
     }

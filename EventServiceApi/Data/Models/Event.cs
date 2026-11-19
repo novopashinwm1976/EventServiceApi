@@ -7,9 +7,10 @@
 /// <param name="description">Описание события</param>
 /// <param name="startAt">Дата и время начала события</param>
 /// <param name="endAt">Дата и время окончания события</param>
-public class Event(string title, string? description, DateTime? startAt, DateTime? endAt, int totalSeats = 100)
+/// <param name="totalSeats">Общее количество мест</param>
+public class Event(string title, string? description, DateTime? startAt, DateTime? endAt, int totalSeats)
 {
-    private int _avaibleSeats = totalSeats;
+    private int _availableSeats = totalSeats;
 
     /// <summary>
     /// Идентификатор события
@@ -45,12 +46,12 @@ public class Event(string title, string? description, DateTime? startAt, DateTim
     /// текущее количество свободных мест; при создании равно
     /// </summary>
     public int AvailableSeats { 
-        get=> _avaibleSeats;
+        get=> _availableSeats;
         set 
         {
             if (value > 0) 
             {
-                _avaibleSeats = value;
+                _availableSeats = value;
             }
         } 
     }
@@ -64,9 +65,8 @@ public class Event(string title, string? description, DateTime? startAt, DateTim
     public bool TryReserveSeats(int count = 1)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(count);
-        if (_avaibleSeats < count) return false;
-
-        Interlocked.Add(ref _avaibleSeats, -count);
+        if (_availableSeats < count) return false;
+        _availableSeats -= count; // внутри lock в BookingService
         return true;
     }
 
@@ -76,10 +76,6 @@ public class Event(string title, string? description, DateTime? startAt, DateTim
     public void ReleaseSeats(int count = 1)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(count);
-
-        Interlocked.Add(ref _avaibleSeats, count);
-
-        if (_avaibleSeats > TotalSeats)
-            _avaibleSeats = TotalSeats; // защита от переполнения
+        _availableSeats = Math.Min(_availableSeats + count, TotalSeats);
     }
 }

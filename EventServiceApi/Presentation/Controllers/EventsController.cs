@@ -131,6 +131,7 @@ public class EventsController(IEventService eventService, ILogger<EventsControll
         Description = e.Description,
         StartAt = e.StartAt,
         EndAt = e.EndAt,
-        TotalSeats = e.TotalSeats
+        TotalSeats = e.TotalSeats,
+        AvailableSeats = e.AvailableSeats
     };
 }

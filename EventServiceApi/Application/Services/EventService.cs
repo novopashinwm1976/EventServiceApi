@@ -73,7 +73,7 @@ public class EventService(AppDbContext context, ILogger<EventService> logger) : 
     {
         Validate(eventNew);
 
-        var entity = new Event(eventNew.Title!, eventNew.Description, eventNew.StartAt, eventNew.EndAt);
+        var entity = new Event(eventNew.Title!, eventNew.Description, eventNew.StartAt, eventNew.EndAt, eventNew.TotalSeats ?? 0);
 
         _context.Events.Add(entity);
         await _context.SaveChangesAsync();

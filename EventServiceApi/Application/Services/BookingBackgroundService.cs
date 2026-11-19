@@ -20,11 +20,10 @@ public class BookingBackgroundService(
 
     private readonly SemaphoreSlim _processingSemaphore = new(1, 1);
 
-    private DbSet<Event> _eventStore;
-    private DbSet<Booking> _bookingStore;
+    private DbSet<Event>? _eventStore;
+    private DbSet<Booking>? _bookingStore;
 
     private readonly TimeSpan PollInterval = TimeSpan.FromSeconds(2);
-    private const int ProcessingDelayMs = 2000;
 
     /// <summary>
     /// Выполняет фоновую задачу, которая периодически проверяет наличие бронирований со статусом Pending и обновляет их статус на Confirmed.
@@ -36,7 +35,6 @@ public class BookingBackgroundService(
 
         while (!stoppingToken.IsCancellationRequested)
         {
-
             using (var scope = _scopeFactory.CreateScope())
             {
                 try
@@ -44,14 +42,12 @@ public class BookingBackgroundService(
                     var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
                     _bookingStore = context.Bookings;
                     _eventStore = context.Events;
-                    var pendingBookings = await _bookingStore
-                        .Where(b => b.Status == BookingStatus.Pending)
-                        .ToListAsync(stoppingToken);
+                    var pendingBookings = await _bookingStore.Where(b => b.Status == BookingStatus.Pending).ToListAsync(stoppingToken);
 
                     if (pendingBookings.Count > 0)
                     {
                         // Параллельный запуск обработки всех заявок
-                        var tasks = pendingBookings.Select(async booking => ProcessBookingAsync(booking, stoppingToken));
+                        var tasks = pendingBookings.Select(booking => ProcessBookingAsync(booking, context, stoppingToken));
                         await Task.WhenAll(tasks);
                     }
 
@@ -71,7 +67,7 @@ public class BookingBackgroundService(
         }
     }
 
-    private async Task ProcessBookingAsync(Booking booking,  CancellationToken stoppingToken)
+    private async Task ProcessBookingAsync(Booking booking, AppDbContext context,  CancellationToken stoppingToken)
     {
         try
         {
@@ -79,7 +75,7 @@ public class BookingBackgroundService(
             await Task.Delay(1000, stoppingToken);
 
             // Проверяем существование события (можно без блокировки, так как только читаем)
-            var eventItem = _eventStore.FirstOrDefault(x => x.Id == booking.Id);
+            var eventItem = _eventStore?.FirstOrDefault(x => x.Id == booking.EventId);
 
             if (eventItem == null)
             {
@@ -94,7 +90,8 @@ public class BookingBackgroundService(
                 try
                 {
                     booking.Confirm();
-                    _bookingStore.Update(booking);
+                    _bookingStore?.Update(booking);
+                    await context.SaveChangesAsync(stoppingToken);
                     _logger.LogInformation("Booking {BookingId} confirmed.", booking.Id);
                 }
                 finally
@@ -116,14 +113,14 @@ public class BookingBackgroundService(
             booking.Reject();
 
             // Возвращаем место в пул
-            var @event = _eventStore.FirstOrDefault(x => x.Id == booking.EventId);
-            if (@event != null)
+            var eventItem = _eventStore?.FirstOrDefault(x => x.Id == booking.EventId);
+            if (eventItem != null)
             {
-                @event.ReleaseSeats();
-                _eventStore.Update(@event);
+                eventItem.ReleaseSeats();
+                _eventStore?.Update(eventItem);
             }
 
-            _bookingStore.Update(booking);
+            _bookingStore?.Update(booking);
         }
     }
 

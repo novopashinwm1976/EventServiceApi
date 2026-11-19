@@ -101,6 +101,8 @@ public class ExceptionHandlingMiddleware(RequestDelegate next, ILogger<Exception
     /// </summary>
     private static (int StatusCode, string Title, string Detail) MapException(Exception exception) => exception switch
     {
+        NotFoundException => (StatusCodes.Status404NotFound, "Событие не найдено","Событие не найдено"),
+        NoAvailableSeatsException => (StatusCodes.Status409Conflict, "Нет свободных мест", "Нет свободных мест"),
         ArgumentNullException or ArgumentException
             => (StatusCodes.Status400BadRequest,
                 "Некорректные аргументы запроса",

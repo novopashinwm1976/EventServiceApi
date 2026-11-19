@@ -130,7 +130,7 @@ curl "http://localhost:5263/events?title=conf&from=2026-01-01&to=2026-12-31&page
 
 | Где | Примитив | Зачем |
 |-----|----------|-------|
-| `Event.TryReserveSeats` | `Interlocked.CompareExchange` | Атомарная пара «проверить и уменьшить» без гонок |
+| `Event.TryReserveSeats` | `lock` в `BookingService` | Проверка остатка и уменьшение выполняются внутри критической секции |
 | `Event.ReleaseSeats` | `Interlocked.Add` | Потокобезопасное увеличение счётчика |
 | `BookingService.CreateBookingAsync` | `lock (_bookingLock)` | Сериализация критической секции «прочитать событие → зарезервировать место → сохранить бронь». Исключает овербукинг при одновременных запросах |
 | `BookingBackgroundService` | `SemaphoreSlim(1,1)` | Асинхронный мьютекс — `lock` нельзя использовать с `await` |

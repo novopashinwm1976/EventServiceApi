@@ -5,6 +5,7 @@ using EventServiceApi.Data.Models;
 using EventServiceApi.Tests.TestHelpers;
 
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace EventServiceApi.Tests;
@@ -301,5 +302,79 @@ public class BookingServiceTests
         var results = await Task.WhenAll(tasks);
         Assert.Equal(5, results.Count(r => r));
         Assert.Equal(15, results.Count(r => !r));
+    }
+
+    [Fact]
+    public async Task MultiplePendingBookings_AreAllConfirmedInOnePass()
+    {
+        // Arrange
+        var dbName = $"BookingBackgroundServiceTest_{Guid.NewGuid()}";
+        var services = new ServiceCollection();
+        services.AddDbContext<AppDbContext>(options => options.UseInMemoryDatabase(dbName));
+
+        await using var provider = services.BuildServiceProvider();
+
+        const int bookingsCount = 5;
+
+        using (var scope = provider.CreateScope())
+        {
+            var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+            var eventItem = new Event(
+                "Test Event",
+                "Description",
+                DateTime.UtcNow.AddDays(1),
+                DateTime.UtcNow.AddDays(2),
+                totalSeats: 10);
+            context.Events.Add(eventItem);
+            await context.SaveChangesAsync();
+
+            var pending = Enumerable.Range(0, bookingsCount)
+                .Select(_ => new Booking
+                {
+                    EventId = eventItem.Id,
+                    Status = BookingStatus.Pending,
+                    CreatedAt = DateTime.UtcNow
+                })
+                .ToList();
+
+            context.Bookings.AddRange(pending);
+            await context.SaveChangesAsync();
+        }
+
+        var service = new BookingBackgroundService(
+            provider.GetRequiredService<IServiceScopeFactory>(),
+            NullLogger<BookingBackgroundService>.Instance);
+
+        // Act
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        await service.StartAsync(cts.Token);
+
+        // Ждём, пока все Pending не будут обработаны (с запасом).
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        while (DateTime.UtcNow < deadline)
+        {
+            await Task.Delay(200);
+
+            using var checkScope = provider.CreateScope();
+            var checkContext = checkScope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var anyPending = await checkContext.Bookings
+                .AnyAsync(b => b.Status == BookingStatus.Pending);
+            if (!anyPending) break;
+        }
+
+        await service.StopAsync(CancellationToken.None);
+
+        // Assert
+        using (var scope = provider.CreateScope())
+        {
+            var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var bookings = await context.Bookings.ToListAsync();
+
+            Assert.Equal(bookingsCount, bookings.Count);
+            Assert.All(bookings, b => Assert.Equal(BookingStatus.Confirmed, b.Status));
+            Assert.DoesNotContain(bookings, b => b.Status == BookingStatus.Pending);
+            Assert.All(bookings, b => Assert.NotNull(b.ProcessedAt));
+        }
     }
 }

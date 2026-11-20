@@ -20,19 +20,14 @@ public class BookingBackgroundService(
 
     private readonly SemaphoreSlim _processingSemaphore = new(1, 1);
 
-    private DbSet<Event>? _eventStore;
-    private DbSet<Booking>? _bookingStore;
-
     private readonly TimeSpan PollInterval = TimeSpan.FromSeconds(2);
+    private readonly TimeSpan ProcessingDelay = TimeSpan.FromSeconds(1);
 
     /// <summary>
-    /// Выполняет фоновую задачу, которая периодически проверяет наличие бронирований со статусом Pending и обновляет их статус на Confirmed.
+    /// Периодически проверяет Pending-брони и переводит их в Confirmed/Rejected.
     /// </summary>
-    /// <param name="stoppingToken">Токен отмены</param>
-    /// <returns></returns>
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-
         while (!stoppingToken.IsCancellationRequested)
         {
             using (var scope = _scopeFactory.CreateScope())
@@ -40,22 +35,20 @@ public class BookingBackgroundService(
                 try
                 {
                     var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-                    _bookingStore = context.Bookings;
-                    _eventStore = context.Events;
-                    var pendingBookings = await _bookingStore.Where(b => b.Status == BookingStatus.Pending).ToListAsync(stoppingToken);
+                    var pendingBookings = await context.Bookings
+                        .Where(b => b.Status == BookingStatus.Pending)
+                        .ToListAsync(stoppingToken);
 
                     if (pendingBookings.Count > 0)
                     {
-                        // Параллельный запуск обработки всех заявок
-                        var tasks = pendingBookings.Select(booking => ProcessBookingAsync(booking, context, stoppingToken));
+                        var tasks = pendingBookings.Select(
+                            booking => ProcessBookingAsync(booking, context, stoppingToken));
                         await Task.WhenAll(tasks);
                     }
-
-                    await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken);
                 }
                 catch (OperationCanceledException)
                 {
-                    break; // Выходим из цикла, если задача была отменена
+                    break;
                 }
                 catch (Exception ex)
                 {
@@ -67,62 +60,78 @@ public class BookingBackgroundService(
         }
     }
 
-    private async Task ProcessBookingAsync(Booking booking, AppDbContext context,  CancellationToken stoppingToken)
+    private async Task ProcessBookingAsync(Booking booking, AppDbContext context, CancellationToken stoppingToken)
     {
         try
         {
-            // Имитация внешнего вызова (выполняется параллельно, до захвата семафора)
-            await Task.Delay(1000, stoppingToken);
+            // Имитация внешнего вызова — строго до семафора, чтобы задачи шли параллельно.
+            await Task.Delay(ProcessingDelay, stoppingToken);
 
-            // Проверяем существование события (можно без блокировки, так как только читаем)
-            var eventItem = _eventStore?.FirstOrDefault(x => x.Id == booking.EventId);
-
-            if (eventItem == null)
+            // Вся работа с DbContext — только внутри семафора.
+            await _processingSemaphore.WaitAsync(stoppingToken);
+            try
             {
-                // Событие удалено — отклоняем бронь
-                booking.Reject();
-                _logger.LogWarning("Event {EventId} not found. Booking {BookingId} rejected.", booking.EventId, booking.Id);
+                var eventItem = await context.Events
+                    .FirstOrDefaultAsync(x => x.Id == booking.EventId, stoppingToken);
+
+                if (eventItem == null)
+                {
+                    booking.Reject();
+                    _logger.LogWarning(
+                        "Event {EventId} not found. Booking {BookingId} rejected.",
+                        booking.EventId, booking.Id);
+                }
+                else
+                {
+                    booking.Confirm();
+                    _logger.LogInformation("Booking {BookingId} confirmed.", booking.Id);
+                }
+
+                context.Bookings.Update(booking);
+                await context.SaveChangesAsync(stoppingToken); // ← сохранение в обеих ветках
             }
-            else
+            finally
             {
-                // Захватываем семафор перед изменением состояния
+                _processingSemaphore.Release();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            _logger.LogInformation("Processing cancelled for booking {BookingId}.", booking.Id);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error processing booking {BookingId}. Rejecting.", booking.Id);
+
+            // Отклоняем бронь и возвращаем место — тоже под семафором + обязательно сохраняем.
+            try
+            {
                 await _processingSemaphore.WaitAsync(stoppingToken);
                 try
                 {
-                    booking.Confirm();
-                    _bookingStore?.Update(booking);
-                    await context.SaveChangesAsync(stoppingToken);
-                    _logger.LogInformation("Booking {BookingId} confirmed.", booking.Id);
+                    // Если Confirm уже успел проставить Confirmed — не откатываем.
+                    if (booking.Status == BookingStatus.Pending)
+                    {
+                        booking.Reject();
+
+                        var eventItem = await context.Events
+                            .FirstOrDefaultAsync(x => x.Id == booking.EventId, stoppingToken);
+                        eventItem?.ReleaseSeats();
+
+                        context.Bookings.Update(booking);
+                        await context.SaveChangesAsync(stoppingToken);
+                    }
                 }
                 finally
                 {
                     _processingSemaphore.Release();
                 }
             }
-        }
-        catch (OperationCanceledException)
-        {
-            // Корректно обрабатываем отмену
-            _logger.LogInformation("Processing cancelled for booking {BookingId}.", booking.Id);
-        }
-        catch (Exception ex)
-        {
-            // Неожиданная ошибка — отклоняем бронь и возвращаем место
-            _logger.LogError(ex, "Error processing booking {BookingId}. Rejecting.", booking.Id);
-
-            booking.Reject();
-
-            // Возвращаем место в пул
-            var eventItem = _eventStore?.FirstOrDefault(x => x.Id == booking.EventId);
-            if (eventItem != null)
+            catch (Exception saveEx)
             {
-                eventItem.ReleaseSeats();
-                _eventStore?.Update(eventItem);
+                _logger.LogError(saveEx,
+                    "Failed to persist rejection for booking {BookingId}.", booking.Id);
             }
-
-            _bookingStore?.Update(booking);
         }
     }
-
-
 }

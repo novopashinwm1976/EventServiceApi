@@ -9,9 +9,6 @@ namespace EventServiceApi.Presentation.Controllers;
 /// <summary>
 /// Контроллер бронирования
 /// </summary>
-/// <summary>
-/// Контроллер для управления бронированиями событий.
-/// </summary>
 [ApiController]
 [Route("")]
 public class BookingsController(IBookingService _bookingService) : ControllerBase
@@ -50,7 +47,7 @@ public class BookingsController(IBookingService _bookingService) : ControllerBas
         return booking is null ? NotFound() : Ok(ConvertToBookingResponse(booking));
     }
 
-    private BookingResponse? ConvertToBookingResponse(Booking? booking)
+    private BookingResponse ConvertToBookingResponse(Booking? booking)
     {
         return booking is null ? null : new BookingResponse(booking.Id, booking.EventId, booking.Status.ToString(), booking.CreatedAt);
     }

@@ -28,7 +28,7 @@ public class BookingService(AppDbContext context, ILogger<BookingService> logger
     /// <param name="eventId">Id события</param>
     /// <param name="ct">Токен отмены</param>
     /// <returns></returns>
-    public async Task<Booking?> CreateBookingAsync(Guid eventId, CancellationToken ct = default)
+    public async Task<Booking> CreateBookingAsync(Guid eventId, CancellationToken ct = default)
     {
         lock (_bookingLock)
         {

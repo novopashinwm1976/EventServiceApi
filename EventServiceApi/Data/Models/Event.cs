@@ -47,13 +47,7 @@ public class Event(string title, string? description, DateTime? startAt, DateTim
     /// </summary>
     public int AvailableSeats { 
         get=> _availableSeats;
-        set 
-        {
-            if (value > 0) 
-            {
-                _availableSeats = value;
-            }
-        } 
+        private set => _availableSeats = value;
     }
 
     /// <summary>

@@ -30,6 +30,13 @@ public class EventDto : IValidatableObject
     [Required(ErrorMessage = "Дата окончания мероприятия обязательна для заполнения.")]
     public DateTime? EndAt { get; set; }
 
+    /// <summary>
+    /// Общее количество мест
+    /// </summary>
+    [Required(ErrorMessage = "Общее количество мест обязательно для заполнения")]
+    [Range(1, int.MaxValue, ErrorMessage = "Количество мест должно быть больше нуля")]
+    public int? TotalSeats { get; set; }
+
     /// <inheritdoc />
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {

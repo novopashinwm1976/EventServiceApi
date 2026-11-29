@@ -20,31 +20,40 @@ public class BookingService(AppDbContext context, ILogger<BookingService> logger
     private readonly AppDbContext _context = context;
     private readonly ILogger<BookingService> _logger = logger;
 
+    private static readonly object _bookingLock = new();
+
     /// <summary>
     /// Создание бронирования для события
     /// </summary>
     /// <param name="eventId">Id события</param>
     /// <param name="ct">Токен отмены</param>
     /// <returns></returns>
-    public async Task<Booking?> CreateBookingAsync(Guid eventId, CancellationToken ct = default)
+    public async Task<Booking> CreateBookingAsync(Guid eventId, CancellationToken ct = default)
     {
-
-        // Удалённое событие = отсутствует в хранилище
-        if (await _context.Events.FirstOrDefaultAsync(x => x.Id == eventId, ct) is null)
-            return null;
-
-        var entity = new Booking
+        lock (_bookingLock)
         {
-            EventId = eventId,
-            Status = BookingStatus.Pending,
-            CreatedAt = DateTime.UtcNow,
-            ProcessedAt = null
-        };
 
-        _context.Bookings.Add(entity);
-        await _context.SaveChangesAsync(ct);
-        _logger.LogInformation("Создана бронь {Id}", entity.Id);
-        return entity;
+            var eventEntity = _context.Events.FirstOrDefault(x => x.Id == eventId);
+            if (eventEntity is null)
+                throw new NotFoundException($"Событие с id {eventId} не найдено");
+
+            if (!eventEntity.TryReserveSeats(1))
+                throw new NoAvailableSeatsException();
+
+            var bookEntity = new Booking
+            {
+                EventId = eventId,
+                Status = BookingStatus.Pending,
+                CreatedAt = DateTime.UtcNow,
+                ProcessedAt = null
+            };
+            _context.Events.Update(eventEntity);
+
+            _context.Bookings.Add(bookEntity);
+            _context.SaveChanges();
+            _logger.LogInformation("Создана бронь {Id}", bookEntity.Id);
+            return bookEntity;
+        }
     }
 
     /// <summary>

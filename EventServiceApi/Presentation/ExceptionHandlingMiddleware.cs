@@ -101,20 +101,14 @@ public class ExceptionHandlingMiddleware(RequestDelegate next, ILogger<Exception
     /// </summary>
     private static (int StatusCode, string Title, string Detail) MapException(Exception exception) => exception switch
     {
-        ArgumentNullException or ArgumentException
-            => (StatusCodes.Status400BadRequest,
-                "Некорректные аргументы запроса",
-                "Некорректные аргументы запроса"),
+        NotFoundException => (StatusCodes.Status404NotFound, "Событие не найдено", exception.Message),
+        NoAvailableSeatsException => (StatusCodes.Status409Conflict, "Нет свободных мест", "Нет свободных мест"),
+        ArgumentNullException or ArgumentException => (StatusCodes.Status400BadRequest, "Некорректные аргументы запроса", "Некорректные аргументы запроса"),
 
-        KeyNotFoundException
-            => (StatusCodes.Status404NotFound,
-                "Ресурс не найден",
-                "Ресурс не найден"),
+        KeyNotFoundException => (StatusCodes.Status404NotFound, "Ресурс не найден", "Ресурс не найден"),
 
         // Всё остальное — непредвиденная ошибка → 500.
         // Детали исключения НЕ отдаём клиенту (только в лог).
-        _ => (StatusCodes.Status500InternalServerError,
-              "Внутренняя ошибка сервера",
-              "Произошла непредвиденная ошибка. Обратитесь в поддержку, указав traceId.")
+        _ => (StatusCodes.Status500InternalServerError, "Внутренняя ошибка сервера", "Произошла непредвиденная ошибка. Обратитесь в поддержку, указав traceId.")
     };
 }

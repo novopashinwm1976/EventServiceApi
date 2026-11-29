@@ -29,4 +29,14 @@ public class EventResponse
     /// Дата и время окончания события
     /// </summary>
     public DateTime? EndAt { get; set; }
+
+    /// <summary>
+    ///  общее количество мест на событии
+    /// </summary>
+    public int? TotalSeats { get; set; }
+
+    /// <summary>
+    /// Текущее количество свободных мест
+    /// </summary>
+    public int AvailableSeats { get; set; }
 }

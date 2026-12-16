@@ -1,69 +1,57 @@
 ﻿using EventServiceApi.Application.Interfaces;
-using EventServiceApi.Data;
 using EventServiceApi.Data.Enum;
 using EventServiceApi.Data.Models;
-
-using Microsoft.EntityFrameworkCore;
 
 namespace EventServiceApi.Application.Services;
 
 /// <summary>
 /// Предоставляет операции для создания и получения бронирований событий.
+/// Работа с данными — только через репозитории.
 /// </summary>
-/// <remarks>
-/// Конструктор создания сервиса бронирования
-/// </remarks>
-/// <param name="context">Хранилище для бронирований</param>
-/// <param name="logger">Логгер</param>
-public class BookingService(AppDbContext context, ILogger<BookingService> logger) : IBookingService
+public class BookingService(
+    IBookingRepository bookingRepository,
+    IEventRepository eventRepository,
+    ILogger<BookingService> logger) : IBookingService
 {
-    private readonly AppDbContext _context = context;
+    private readonly IBookingRepository _bookingRepository = bookingRepository;
+    private readonly IEventRepository _eventRepository = eventRepository;
     private readonly ILogger<BookingService> _logger = logger;
 
+    // Статический lock: защищает от гонок при резервировании мест
+    // даже при нескольких экземплярах сервиса в одном процессе.
     private static readonly object _bookingLock = new();
 
-    /// <summary>
-    /// Создание бронирования для события
-    /// </summary>
-    /// <param name="eventId">Id события</param>
-    /// <param name="ct">Токен отмены</param>
-    /// <returns></returns>
-    public async Task<Booking> CreateBookingAsync(Guid eventId, CancellationToken ct = default)
+    /// <inheritdoc />
+    public Task<Booking> CreateBookingAsync(Guid eventId, CancellationToken ct = default)
     {
         lock (_bookingLock)
         {
-
-            var eventEntity = _context.Events.FirstOrDefault(x => x.Id == eventId);
+            var eventEntity = _eventRepository.GetByIdAsync(eventId, ct).GetAwaiter().GetResult();
             if (eventEntity is null)
                 throw new NotFoundException($"Событие с id {eventId} не найдено");
 
             if (!eventEntity.TryReserveSeats(1))
                 throw new NoAvailableSeatsException();
 
-            var bookEntity = new Booking
+            var booking = new Booking
             {
                 EventId = eventId,
                 Status = BookingStatus.Pending,
                 CreatedAt = DateTime.UtcNow,
                 ProcessedAt = null
             };
-            _context.Events.Update(eventEntity);
 
-            _context.Bookings.Add(bookEntity);
-            _context.SaveChanges();
-            _logger.LogInformation("Создана бронь {Id}", bookEntity.Id);
-            return bookEntity;
+            _bookingRepository.AddAsync(booking, ct).GetAwaiter().GetResult();
+            _bookingRepository.SaveChangesAsync(ct).GetAwaiter().GetResult();
+
+            _logger.LogInformation("Создана бронь {Id}", booking.Id);
+            return Task.FromResult(booking);
         }
     }
 
-    /// <summary>
-    /// Получение данных по бронирования
-    /// </summary>
-    /// <param name="bookingId">Id бронирования</param>
-    /// <param name="ct">Токен отмены</param>
-    /// <returns></returns>
+    /// <inheritdoc />
     public async Task<Booking?> GetBookingByIdAsync(Guid bookingId, CancellationToken ct = default)
     {
-        return await _context.Bookings.FirstOrDefaultAsync(x => x.Id == bookingId, ct);
+        return await _bookingRepository.GetByIdAsync(bookingId, ct);
     }
 }

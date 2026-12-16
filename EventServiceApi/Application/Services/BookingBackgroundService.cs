@@ -1,16 +1,13 @@
-﻿using EventServiceApi.Data;
+﻿using EventServiceApi.Application.Interfaces;
 using EventServiceApi.Data.Enum;
 using EventServiceApi.Data.Models;
-
-using Microsoft.EntityFrameworkCore;
 
 namespace EventServiceApi.Application.Services;
 
 /// <summary>
-/// Фоновый процесс для бронирования
+/// Фоновый процесс для бронирования. Работает с репозиториями через IServiceScopeFactory,
+/// т.к. репозитории зарегистрированы как Scoped.
 /// </summary>
-/// <param name="scopeFactory">фабричный метод вызова scoped процедур</param>
-/// <param name="logger">Логгер</param>
 public class BookingBackgroundService(
     IServiceScopeFactory scopeFactory,
     ILogger<BookingBackgroundService> logger) : BackgroundService
@@ -34,15 +31,15 @@ public class BookingBackgroundService(
             {
                 try
                 {
-                    var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-                    var pendingBookings = await context.Bookings
-                        .Where(b => b.Status == BookingStatus.Pending)
-                        .ToListAsync(stoppingToken);
+                    var bookingRepository = scope.ServiceProvider.GetRequiredService<IBookingRepository>();
+                    var eventRepository = scope.ServiceProvider.GetRequiredService<IEventRepository>();
+
+                    var pendingBookings = await bookingRepository.GetPendingAsync(stoppingToken);
 
                     if (pendingBookings.Count > 0)
                     {
-                        var tasks = pendingBookings.Select(
-                            booking => ProcessBookingAsync(booking, context, stoppingToken));
+                        var tasks = pendingBookings.Select(booking =>
+                            ProcessBookingAsync(booking, bookingRepository, eventRepository, stoppingToken));
                         await Task.WhenAll(tasks);
                     }
                 }
@@ -60,7 +57,11 @@ public class BookingBackgroundService(
         }
     }
 
-    private async Task ProcessBookingAsync(Booking booking, AppDbContext context, CancellationToken stoppingToken)
+    private async Task ProcessBookingAsync(
+        Booking booking,
+        IBookingRepository bookingRepository,
+        IEventRepository eventRepository,
+        CancellationToken stoppingToken)
     {
         try
         {
@@ -71,8 +72,7 @@ public class BookingBackgroundService(
             await _processingSemaphore.WaitAsync(stoppingToken);
             try
             {
-                var eventItem = await context.Events
-                    .FirstOrDefaultAsync(x => x.Id == booking.EventId, stoppingToken);
+                var eventItem = await eventRepository.GetByIdAsync(booking.EventId, stoppingToken);
 
                 if (eventItem == null)
                 {
@@ -87,8 +87,8 @@ public class BookingBackgroundService(
                     _logger.LogInformation("Booking {BookingId} confirmed.", booking.Id);
                 }
 
-                context.Bookings.Update(booking);
-                await context.SaveChangesAsync(stoppingToken); // ← сохранение в обеих ветках
+                // booking отслеживается (получен через GetPendingAsync) — SaveChanges сохранит статус.
+                await bookingRepository.SaveChangesAsync(stoppingToken);
             }
             finally
             {
@@ -103,7 +103,6 @@ public class BookingBackgroundService(
         {
             _logger.LogError(ex, "Error processing booking {BookingId}. Rejecting.", booking.Id);
 
-            // Отклоняем бронь и возвращаем место — тоже под семафором + обязательно сохраняем.
             try
             {
                 await _processingSemaphore.WaitAsync(stoppingToken);
@@ -114,12 +113,10 @@ public class BookingBackgroundService(
                     {
                         booking.Reject();
 
-                        var eventItem = await context.Events
-                            .FirstOrDefaultAsync(x => x.Id == booking.EventId, stoppingToken);
+                        var eventItem = await eventRepository.GetByIdAsync(booking.EventId, stoppingToken);
                         eventItem?.ReleaseSeats();
 
-                        context.Bookings.Update(booking);
-                        await context.SaveChangesAsync(stoppingToken);
+                        await bookingRepository.SaveChangesAsync(stoppingToken);
                     }
                 }
                 finally

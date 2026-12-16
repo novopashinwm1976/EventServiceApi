@@ -1,4 +1,13 @@
 # EventServiceApi
+
+Сервис событий и бронирований на ASP.NET Core Web API + EF Core + PostgreSQL.
+
+## Требования
+
+- .NET 10 SDK
+- PostgreSQL (для запуска приложения)
+- Docker (для запуска интеграционных тестов через Testcontainers)
+
 ## Инструкция по запуску проекта
 
 1. Установите .NET SDK версии 10.0 или выше. Вы можете скачать его с официального сайта [.NET](https://dotnet.microsoft.com/download/dotnet/10.0).

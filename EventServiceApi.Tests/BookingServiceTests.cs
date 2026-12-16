@@ -1,7 +1,9 @@
-﻿using EventServiceApi.Application.Services;
+﻿using EventServiceApi.Application.Interfaces;
+using EventServiceApi.Application.Services;
 using EventServiceApi.Data;
 using EventServiceApi.Data.Enum;
 using EventServiceApi.Data.Models;
+using EventServiceApi.Infrastructure.Repositories;
 using EventServiceApi.Tests.TestHelpers;
 
 using Microsoft.EntityFrameworkCore;
@@ -294,7 +296,10 @@ public class BookingServiceTests
         var tasks = Enumerable.Range(0, 20).Select(async _ =>
         {
             await using var context = new AppDbContext(options);
-            var service = new BookingService(context, NullLogger<BookingService>.Instance);
+            var service = new BookingService(
+            new BookingRepository(context),
+            new EventRepository(context, NullLogger<EventRepository>.Instance),
+            NullLogger<BookingService>.Instance);
             try { await service.CreateBookingAsync(@event.Id); return true; }
             catch (NoAvailableSeatsException) { return false; }
         }).ToArray();
@@ -309,9 +314,11 @@ public class BookingServiceTests
     {
         // Arrange
         var dbName = $"BookingBackgroundServiceTest_{Guid.NewGuid()}";
+
         var services = new ServiceCollection();
         services.AddDbContext<AppDbContext>(options => options.UseInMemoryDatabase(dbName));
-
+        services.AddScoped<IBookingRepository, BookingRepository>();
+        services.AddScoped<IEventRepository, EventRepository>();
         await using var provider = services.BuildServiceProvider();
 
         const int bookingsCount = 5;

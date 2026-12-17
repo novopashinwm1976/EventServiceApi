@@ -10,14 +10,10 @@ namespace EventServiceApi.IntegrationTests;
 /// <summary>
 /// Интеграционные тесты репозитория бронирований на реальной PostgreSQL (Testcontainers).
 /// </summary>
-public class BookingRepositoryTests : IntegrationTestBase
+public class BookingRepositoryTests(PostgreSqlFixture fixture) : IntegrationTestBase(fixture)
 {
     private BookingRepository _bookingRepository = null!;
     private EventRepository _eventRepository = null!;
-
-    public BookingRepositoryTests(PostgreSqlFixture fixture) : base(fixture)
-    {
-    }
 
     public override async Task InitializeAsync()
     {

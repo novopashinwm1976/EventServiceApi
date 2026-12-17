@@ -28,7 +28,7 @@ public class BookingsController(IBookingService _bookingService) : ControllerBas
     {
         var booking = await _bookingService.CreateBookingAsync(id, ct);
         // AcceptedAtAction: 202 + Location: /bookings/{bookingId}
-        return AcceptedAtAction(nameof(GetBooking), new { id = booking?.Id  }, ConvertToBookingResponse(booking));
+        return AcceptedAtAction(nameof(GetBooking), new { id = booking?.Id }, ConvertToBookingResponse(booking));
     }
 
     /// <summary>

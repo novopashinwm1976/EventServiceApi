@@ -24,6 +24,10 @@ public class BookingServiceTests
         return ev;
     }
 
+    /// <summary>
+    /// Создаёт BookingService с изолированными in-memory хранилищами.
+    /// Если event передан — он кладётся в EventStore.
+    /// </summary>
     private Event CreateTestEvent(int totalSeats = 10)
     {
         return new Event("Test Event", "", DateTime.UtcNow.AddHours(1),DateTime.UtcNow.AddHours(2), totalSeats);
@@ -89,7 +93,7 @@ public class BookingServiceTests
         var ids = new[] { b1?.Id, b2?.Id, b3?.Id };
         Assert.Equal(3, ids.Distinct().Count());
 
-        Assert.All(new[] { b1, b2, b3 }, b =>
+        Assert.All([b1, b2, b3], b =>
         {
             Assert.Equal(ev.Id, b?.EventId);
             Assert.Equal(BookingStatus.Pending, b?.Status);
@@ -316,6 +320,7 @@ public class BookingServiceTests
         var dbName = $"BookingBackgroundServiceTest_{Guid.NewGuid()}";
 
         var services = new ServiceCollection();
+        services.AddLogging();  
         services.AddDbContext<AppDbContext>(options => options.UseInMemoryDatabase(dbName));
         services.AddScoped<IBookingRepository, BookingRepository>();
         services.AddScoped<IEventRepository, EventRepository>();

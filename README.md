@@ -8,6 +8,19 @@
 - PostgreSQL (для запуска приложения)
 - Docker (для запуска интеграционных тестов через Testcontainers)
 
+## Миграции базы данных
+
+Схема БД управляется миграциями EF Core. Приложение применяет их автоматически
+при старте через `ApplyMigrationsAndSeedAsync` (`EventServiceApi/Infrastructure/DependencyInjection.cs`).
+После применения миграций, если таблица `Events` пуста, выполняется сидирование
+тестовых событий (`DbSeeder.SeedEventsAsync`).
+
+### Создание новой миграции
+
+```bash
+dotnet ef migrations add <Name>
+```
+
 ## Инструкция по запуску проекта
 
 1. Установите .NET SDK версии 10.0 или выше. Вы можете скачать его с официального сайта [.NET](https://dotnet.microsoft.com/download/dotnet/10.0).

@@ -19,17 +19,15 @@ public class BookingService(
 
     // Статический lock: защищает от гонок при резервировании мест
     // даже при нескольких экземплярах сервиса в одном процессе.
-    private static readonly object _bookingLock = new();
+    private static readonly SemaphoreSlim _bookingSemaphore = new(1, 1);
 
     /// <inheritdoc />
-    public Task<Booking> CreateBookingAsync(Guid eventId, CancellationToken ct = default)
+    public async Task<Booking> CreateBookingAsync(Guid eventId, CancellationToken ct = default)
     {
-        lock (_bookingLock)
+        await _bookingSemaphore.WaitAsync(ct);
+        try
         {
-            var eventEntity = _eventRepository.GetByIdAsync(eventId, ct).GetAwaiter().GetResult();
-            if (eventEntity is null)
-                throw new NotFoundException($"Событие с id {eventId} не найдено");
-
+            var eventEntity = await _eventRepository.GetByIdAsync(eventId, ct) ?? throw new NotFoundException($"Событие с id {eventId} не найдено");
             if (!eventEntity.TryReserveSeats(1))
                 throw new NoAvailableSeatsException();
 
@@ -41,11 +39,15 @@ public class BookingService(
                 ProcessedAt = null
             };
 
-            _bookingRepository.AddAsync(booking, ct).GetAwaiter().GetResult();
-            _bookingRepository.SaveChangesAsync(ct).GetAwaiter().GetResult();
+            await _bookingRepository.AddAsync(booking, ct);
+            await _bookingRepository.SaveChangesAsync(ct);
 
             _logger.LogInformation("Создана бронь {Id}", booking.Id);
-            return Task.FromResult(booking);
+            return booking;
+        }
+        finally
+        {
+            _bookingSemaphore.Release();
         }
     }
 

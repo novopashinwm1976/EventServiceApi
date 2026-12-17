@@ -49,7 +49,8 @@ public class BookingBackgroundService(
                 }
                 catch (Exception ex)
                 {
-                    _logger.LogError(ex, "Ошибка при обработке бронирований");
+                    _logger.LogCritical(ex, "Критическая ошибка фоновой обработки бронирований. " +
+                        "Если ошибка повторяется — проверьте регистрацию зависимостей (IServiceProvider).");
                 }
             }
 

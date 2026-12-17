@@ -1,5 +1,6 @@
 ﻿using EventServiceApi.Application.Services;
 using EventServiceApi.Data;
+using EventServiceApi.Infrastructure.Repositories;
 
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -13,9 +14,11 @@ public class BookingServiceFactory
     public static (BookingService Service, AppDbContext Context) Create()
     {
         var context = InMemoryDbContextFactory.Create();
+        var eventRepo = new EventRepository(context, NullLogger<EventRepository>.Instance);
+        var bookingRepo = new BookingRepository(context);
         var logger = NullLogger<BookingService>.Instance;
-        var service = new BookingService(context, logger);
+        var service = new BookingService(bookingRepo, eventRepo, logger);
 
-        return new (service, context);
+        return new(service, context);
     }
 }

@@ -28,7 +28,7 @@ public class Event(string title, string? description, DateTime? startAt, DateTim
     public string? Description { get; set; } = description;
 
     /// <summary>
-    /// Дата и время начала события 
+    /// Дата и время начала события
     /// </summary>
     public DateTime? StartAt { get; set; } = startAt;
 
@@ -38,17 +38,23 @@ public class Event(string title, string? description, DateTime? startAt, DateTim
     public DateTime? EndAt { get; set; } = endAt;
 
     /// <summary>
-    ///  общее количество мест на событии
+    /// общее количество мест на событии
     /// </summary>
     public int TotalSeats { get; set; } = totalSeats;
 
     /// <summary>
-    /// текущее количество свободных мест; при создании равно
+    /// текущее количество свободных мест; при создании равно <see cref="TotalSeats"/>
     /// </summary>
-    public int AvailableSeats { 
-        get=> _availableSeats;
+    public int AvailableSeats
+    {
+        get => _availableSeats;
         private set => _availableSeats = value;
     }
+
+    /// <summary>
+    /// Брони, относящиеся к событию (навигационное свойство EF Core)
+    /// </summary>
+    public ICollection<Booking> Bookings { get; set; } = [];
 
     /// <summary>
     /// Пытаемся зарезервировать количество мест

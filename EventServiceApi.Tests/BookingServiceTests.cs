@@ -1,7 +1,9 @@
-﻿using EventServiceApi.Application.Services;
+﻿using EventServiceApi.Application.Interfaces;
+using EventServiceApi.Application.Services;
 using EventServiceApi.Data;
 using EventServiceApi.Data.Enum;
 using EventServiceApi.Data.Models;
+using EventServiceApi.Infrastructure.Repositories;
 using EventServiceApi.Tests.TestHelpers;
 
 using Microsoft.EntityFrameworkCore;
@@ -22,6 +24,10 @@ public class BookingServiceTests
         return ev;
     }
 
+    /// <summary>
+    /// Создаёт BookingService с изолированными in-memory хранилищами.
+    /// Если event передан — он кладётся в EventStore.
+    /// </summary>
     private Event CreateTestEvent(int totalSeats = 10)
     {
         return new Event("Test Event", "", DateTime.UtcNow.AddHours(1),DateTime.UtcNow.AddHours(2), totalSeats);
@@ -87,7 +93,7 @@ public class BookingServiceTests
         var ids = new[] { b1?.Id, b2?.Id, b3?.Id };
         Assert.Equal(3, ids.Distinct().Count());
 
-        Assert.All(new[] { b1, b2, b3 }, b =>
+        Assert.All([b1, b2, b3], b =>
         {
             Assert.Equal(ev.Id, b?.EventId);
             Assert.Equal(BookingStatus.Pending, b?.Status);
@@ -294,7 +300,10 @@ public class BookingServiceTests
         var tasks = Enumerable.Range(0, 20).Select(async _ =>
         {
             await using var context = new AppDbContext(options);
-            var service = new BookingService(context, NullLogger<BookingService>.Instance);
+            var service = new BookingService(
+            new BookingRepository(context),
+            new EventRepository(context, NullLogger<EventRepository>.Instance),
+            NullLogger<BookingService>.Instance);
             try { await service.CreateBookingAsync(@event.Id); return true; }
             catch (NoAvailableSeatsException) { return false; }
         }).ToArray();
@@ -309,9 +318,12 @@ public class BookingServiceTests
     {
         // Arrange
         var dbName = $"BookingBackgroundServiceTest_{Guid.NewGuid()}";
-        var services = new ServiceCollection();
-        services.AddDbContext<AppDbContext>(options => options.UseInMemoryDatabase(dbName));
 
+        var services = new ServiceCollection();
+        services.AddLogging();  
+        services.AddDbContext<AppDbContext>(options => options.UseInMemoryDatabase(dbName));
+        services.AddScoped<IBookingRepository, BookingRepository>();
+        services.AddScoped<IEventRepository, EventRepository>();
         await using var provider = services.BuildServiceProvider();
 
         const int bookingsCount = 5;

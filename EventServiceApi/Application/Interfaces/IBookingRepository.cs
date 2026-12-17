@@ -1,0 +1,21 @@
+﻿using EventServiceApi.Data.Models;
+
+namespace EventServiceApi.Application.Interfaces;
+
+/// <summary>
+/// Интерфейс репозитория бронирований. Инкапсулирует всю работу с DbContext для сущности Booking.
+/// </summary>
+public interface IBookingRepository
+{
+    /// <summary>Получить бронирование по Id.</summary>
+    Task<Booking?> GetByIdAsync(Guid id, CancellationToken ct = default);
+
+    /// <summary>Получить все бронирования в статусе Pending (отслеживаемые).</summary>
+    Task<List<Booking>> GetPendingAsync(CancellationToken ct = default);
+
+    /// <summary>Добавить бронирование (без сохранения).</summary>
+    Task AddAsync(Booking entity, CancellationToken ct = default);
+
+    /// <summary>Сохранить изменения.</summary>
+    Task SaveChangesAsync(CancellationToken ct = default);
+}

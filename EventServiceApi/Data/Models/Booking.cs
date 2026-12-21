@@ -8,7 +8,7 @@ namespace EventServiceApi.Data.Models;
 public class Booking
 {
     /// <summary>
-    /// Идентификатор события
+    /// Идентификатор бронирования
     /// </summary>
     public Guid Id { get; private set; } = Guid.NewGuid();
 
@@ -31,6 +31,11 @@ public class Booking
     /// Дата и время обработки брони
     /// </summary>
     public DateTime? ProcessedAt { get; set; }
+
+    /// <summary>
+    /// Событие, к которому относится бронь (навигационное свойство EF Core)
+    /// </summary>
+    public Event? Event { get; set; }
 
     /// <summary>
     /// Подтверждает бронь. Устанавливает статус Confirmed и время обработки.

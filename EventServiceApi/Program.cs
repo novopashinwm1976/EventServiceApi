@@ -7,7 +7,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddApplication();
-builder.Services.AddInfrastructure();
+builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddPresentation();
 
 if (builder.Environment.IsDevelopment())
@@ -20,12 +20,8 @@ if (builder.Environment.IsDevelopment())
 }
 
 var app = builder.Build();
+
 /*
- * 
- Если коммент излишен, то потом при review уберу, я просто для себя написал,
- как это все работает. Вроде все просто
-
-
  Запрос клиента
      │
      ▼
@@ -48,9 +44,10 @@ if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
     app.UseSwaggerUI();
-
-    await app.SeedDatabaseAsync();
 }
+
+// Схема БД создаётся миграциями EF Core (Migrate()), а не EnsureCreated().
+await app.ApplyMigrationsAndSeedAsync();
 
 app.UseHttpsRedirection();
 

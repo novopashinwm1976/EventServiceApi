@@ -1,5 +1,6 @@
-﻿using EventServiceApi.Data.DTO;
-using EventServiceApi.Data.Models;
+﻿using EventServiceApi.Application.DTO;
+using EventServiceApi.Domain.Models;
+using EventServiceApi.Infrastructure.Data;
 using EventServiceApi.Infrastructure.Repositories;
 using EventServiceApi.IntegrationTests.TestHelpers;
 
@@ -99,10 +100,10 @@ public class EventRepositoryTests : IntegrationTestBase
         await _repository.SaveChangesAsync();
 
         // Проверяем через отдельный контекст, что запись реально в БД.
-        var options = new DbContextOptionsBuilder<Data.AppDbContext>()
+        var options = new DbContextOptionsBuilder<AppDbContext>()
             .UseNpgsql(Context.Database.GetConnectionString())
             .Options;
-        await using var verifyContext = new Data.AppDbContext(options);
+        await using var verifyContext = new AppDbContext(options);
         var saved = await verifyContext.Events.FirstOrDefaultAsync(x => x.Id == ev.Id);
 
         Assert.NotNull(saved);

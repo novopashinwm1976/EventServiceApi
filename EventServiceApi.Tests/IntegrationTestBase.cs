@@ -1,4 +1,4 @@
-﻿using EventServiceApi.Data;
+﻿using EventServiceApi.Infrastructure.Data;
 
 using Microsoft.EntityFrameworkCore;
 

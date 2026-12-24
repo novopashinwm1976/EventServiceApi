@@ -47,7 +47,7 @@ if (app.Environment.IsDevelopment())
 }
 
 // Схема БД создаётся миграциями EF Core (Migrate()), а не EnsureCreated().
-await app.ApplyMigrationsAndSeedAsync();
+await app.Services.ApplyMigrationsAndSeedAsync();
 
 app.UseHttpsRedirection();
 

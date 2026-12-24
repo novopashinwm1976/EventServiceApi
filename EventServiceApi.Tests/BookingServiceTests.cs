@@ -1,8 +1,8 @@
 ﻿using EventServiceApi.Application.Interfaces;
 using EventServiceApi.Application.Services;
-using EventServiceApi.Data;
-using EventServiceApi.Data.Enum;
-using EventServiceApi.Data.Models;
+using EventServiceApi.Infrastructure.Data;
+using EventServiceApi.Domain.Enum;
+using EventServiceApi.Domain.Models;
 using EventServiceApi.Infrastructure.Repositories;
 using EventServiceApi.Tests.TestHelpers;
 

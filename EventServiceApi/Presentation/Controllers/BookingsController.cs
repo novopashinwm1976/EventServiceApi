@@ -1,6 +1,6 @@
 ﻿using EventServiceApi.Application.Interfaces;
-using EventServiceApi.Data.DTO;
-using EventServiceApi.Data.Models;
+using EventServiceApi.Application.DTO;
+using EventServiceApi.Domain.Models;
 
 using Microsoft.AspNetCore.Mvc;
 

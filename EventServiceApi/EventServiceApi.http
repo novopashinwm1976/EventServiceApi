@@ -1,6 +1,21 @@
-@EventServiceApi_HostAddress = http://localhost:5263
+@host = http://localhost:5263
 
-GET {{EventServiceApi_HostAddress}}/weatherforecast/
+### Список событий
+GET {{host}}/events?page=1&pageSize=10
 Accept: application/json
+
+### Создать событие
+POST {{host}}/events
+Content-Type: application/json
+{
+  "title": "Новое событие",
+  "description": "Описание",
+  "startAt": "2026-06-01T10:00:00Z",
+  "endAt": "2026-06-01T12:00:00Z",
+  "totalSeats": 100
+}
+
+### Забронировать
+POST {{host}}/events/{eventId}/book
 
 ###

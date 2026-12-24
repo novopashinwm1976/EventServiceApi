@@ -1,5 +1,5 @@
 ﻿using EventServiceApi.Application.Services;
-using EventServiceApi.Data;
+using EventServiceApi.Infrastructure.Data;
 using EventServiceApi.Infrastructure.Repositories;
 
 using Microsoft.Extensions.Logging.Abstractions;

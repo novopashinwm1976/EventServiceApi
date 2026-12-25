@@ -1,4 +1,4 @@
-﻿using EventServiceApi.Data.DTO;
+﻿using EventServiceApi.Application.DTO;
 using EventServiceApi.Tests.TestHelpers;
 
 namespace EventServiceApi.Tests;

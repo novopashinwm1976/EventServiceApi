@@ -1,5 +1,6 @@
 ﻿using EventServiceApi.Application.Interfaces;
-using EventServiceApi.Data.DTO;
+using EventServiceApi.Application.DTO;
+using EventServiceApi.Domain.Models;
 
 using Microsoft.AspNetCore.Mvc;
 
@@ -124,7 +125,7 @@ public class EventsController(IEventService eventService, ILogger<EventsControll
         });
     }
 
-    private static EventResponse ToResponse(Data.Models.Event e) => new()
+    private static EventResponse ToResponse(Event e) => new()
     {
         Id = e.Id,
         Title = e.Title,

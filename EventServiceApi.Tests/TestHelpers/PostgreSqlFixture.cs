@@ -1,4 +1,4 @@
-﻿using EventServiceApi.Data;
+﻿using EventServiceApi.Infrastructure.Data;
 
 using Microsoft.EntityFrameworkCore;
 
@@ -12,12 +12,11 @@ namespace EventServiceApi.IntegrationTests.TestHelpers;
 /// </summary>
 public class PostgreSqlFixture : IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _container = new PostgreSqlBuilder()
-        .WithImage("postgres:16-alpine")
-        .WithDatabase("eventservice_test")
-        .WithUsername("postgres")
-        .WithPassword("postgres")
-        .Build();
+    private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:16-alpine")
+    .WithDatabase("eventservice_test")
+    .WithUsername("postgres")
+    .WithPassword("postgres")
+    .Build();
 
     public string ConnectionString => _container.GetConnectionString();
 

@@ -1,6 +1,6 @@
 ﻿using EventServiceApi.Application.Interfaces;
-using EventServiceApi.Data.DTO;
-using EventServiceApi.Data.Models;
+using EventServiceApi.Application.DTO;
+using EventServiceApi.Domain.Models;
 
 using Microsoft.AspNetCore.Mvc;
 
@@ -47,7 +47,7 @@ public class BookingsController(IBookingService _bookingService) : ControllerBas
         return booking is null ? NotFound() : Ok(ConvertToBookingResponse(booking));
     }
 
-    private BookingResponse ConvertToBookingResponse(Booking? booking)
+    private static BookingResponse? ConvertToBookingResponse(Booking? booking)
     {
         return booking is null ? null : new BookingResponse(booking.Id, booking.EventId, booking.Status.ToString(), booking.CreatedAt);
     }

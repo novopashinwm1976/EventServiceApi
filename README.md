@@ -2,6 +2,31 @@
 
 Сервис событий и бронирований на ASP.NET Core Web API + EF Core + PostgreSQL.
 
+## Архитектура решения (Clean Architecture)
+
+Солюшен разделён на четыре проекта. Зависимости направлены строго «внутрь»:
+
+
+| Слой | Проект | Назначение |
+|---|---|---|
+| **Domain** | `EventServiceApi.Domain` | Сущности (`Event`, `Booking`), перечисления (`BookingStatus`), доменные исключения (`NoAvailableSeatsException`, `NotFoundException`). Не зависит ни от чего внешнего. |
+| **Application** | `EventServiceApi.Application` | Use cases (`EventService`, `BookingService`, `BookingBackgroundService`), DTO и **порты** — интерфейсы `IEventRepository`, `IBookingRepository`, `IEventService`, `IBookingService`. Зависит **только** от Domain. |
+| **Infrastructure** | `EventServiceApi.Infrastructure` | Реализации портов: `EventRepository`, `BookingRepository`, `AppDbContext`, миграции, `DbSeeder`. Зависит от Application и Domain. |
+| **Presentation** | `EventServiceApi` | Контроллеры, middleware обработки исключений, Swagger, composition root в `Program.cs`. Зависит от Application и Infrastructure. |
+
+### Ключевое правило
+
+`Application` **не должен** содержать ссылку на `Infrastructure` и не использовать EF Core / ASP.NET Core. Взаимодействие с БД идёт через интерфейсы-порты, реализации которых подставляются DI-контейнером в `Program.cs`.
+
+### Создание новой миграции
+
+Так как `AppDbContext` и миграции теперь находятся в `EventServiceApi.Infrastructure`, а точка входа — `EventServiceApi`:
+
+```bash
+dotnet ef migrations add <Name> \
+  -p EventServiceApi.Infrastructure/EventServiceApi.Infrastructure.csproj \
+  -s EventServiceApi/EventServiceApi.csproj
+
 ## Требования
 
 - .NET 10 SDK

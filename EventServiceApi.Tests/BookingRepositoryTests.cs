@@ -1,7 +1,8 @@
-﻿using EventServiceApi.Data.Enum;
-using EventServiceApi.Data.Models;
+﻿using EventServiceApi.Domain.Enum;
+using EventServiceApi.Domain.Models;
 using EventServiceApi.Infrastructure.Repositories;
 using EventServiceApi.IntegrationTests.TestHelpers;
+using EventServiceApi.Infrastructure.Data;
 
 using Microsoft.EntityFrameworkCore;
 
@@ -98,10 +99,10 @@ public class BookingRepositoryTests(PostgreSqlFixture fixture) : IntegrationTest
         await _bookingRepository.SaveChangesAsync();
 
         // Проверяем через отдельный контекст, что запись реально в БД.
-        var options = new DbContextOptionsBuilder<Data.AppDbContext>()
+        var options = new DbContextOptionsBuilder<AppDbContext>()
             .UseNpgsql(Context.Database.GetConnectionString())
             .Options;
-        await using var verifyContext = new Data.AppDbContext(options);
+        await using var verifyContext = new AppDbContext(options);
         var saved = await verifyContext.Bookings.FirstOrDefaultAsync(x => x.Id == booking.Id);
 
         Assert.NotNull(saved);

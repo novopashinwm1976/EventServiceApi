@@ -7,3 +7,5 @@
 /.vs
 /EventServiceApi.Tests/bin/Debug/net10.0
 /EventServiceApi.Tests/obj
+/EventServiceApi*/obj
+/EventServiceApi*/bin/

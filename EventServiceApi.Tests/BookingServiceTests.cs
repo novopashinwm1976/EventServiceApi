@@ -28,7 +28,7 @@ public class BookingServiceTests
     /// Создаёт BookingService с изолированными in-memory хранилищами.
     /// Если event передан — он кладётся в EventStore.
     /// </summary>
-    private Event CreateTestEvent(int totalSeats = 10)
+    private static Event CreateTestEvent(int totalSeats = 10)
     {
         return new Event("Test Event", "", DateTime.UtcNow.AddHours(1),DateTime.UtcNow.AddHours(2), totalSeats);
     }
@@ -37,7 +37,7 @@ public class BookingServiceTests
     /// Создаёт BookingService с изолированными in-memory хранилищами.
     /// Если event передан — он кладётся в EventStore.
     /// </summary>
-    private BookingService CreateBookingService(Event? eventItem = null)
+    private static BookingService CreateBookingService(Event? eventItem = null)
     {
         var (service, context) = BookingServiceFactory.Create();
 
@@ -255,11 +255,7 @@ public class BookingServiceTests
             .Select(_ => Task.Run(() => service.CreateBookingAsync(eventItem.Id, default)))
             .ToArray();
 
-        var results = await Task.WhenAll(tasks.Select(async t =>
-        {
-            try { await t; return (Success: true, Exception: null); }
-            catch (Exception ex) { return (Success: false, Exception: ex); }
-        }));
+        var results = await Task.WhenAll(tasks.Select(RunAsync));
 
         var successCount = results.Count(r => r.Success);
         var conflictCount = results.Count(r => r.Exception is NoAvailableSeatsException);
@@ -267,6 +263,19 @@ public class BookingServiceTests
         Assert.Equal(5, successCount);
         Assert.Equal(15, conflictCount);
         Assert.Equal(0, eventItem.AvailableSeats);
+    }
+
+    static async Task<(bool Success, Exception? Exception)> RunAsync(Task t)
+    {
+        try
+        {
+            await t;
+            return (true, null);
+        }
+        catch (Exception ex)
+        {
+            return (false, ex);
+        }
     }
 
     [Fact]

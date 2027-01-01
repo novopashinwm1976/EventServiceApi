@@ -1,6 +1,8 @@
 ﻿using EventServiceApi.Application.Interfaces;
+using EventServiceApi.Application.Security;
 using EventServiceApi.Infrastructure.Data;
 using EventServiceApi.Infrastructure.Repositories;
+using EventServiceApi.Infrastructure.Security;
 using EventServiceApi.Infrastructure.Seed;
 
 using Microsoft.EntityFrameworkCore;
@@ -26,6 +28,11 @@ public static class DependencyInjection
         // Репозитории — Scoped, т.к. зависят от Scoped-контекста.
         services.AddScoped<IEventRepository, EventRepository>();
         services.AddScoped<IBookingRepository, BookingRepository>();
+
+        services.Configure<JwtSettings>(configuration.GetSection("Jwt"));
+        services.AddSingleton<IPasswordHasher, PasswordHasher>();
+        services.AddSingleton<IJwtTokenGenerator, JwtTokenGenerator>();
+        services.AddScoped<IUserRepository, UserRepository>();
 
         return services;
     }

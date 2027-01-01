@@ -5,10 +5,10 @@ using EventServiceApi.Presentation.Middleware;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddPresentation();
+builder.Services.AddJwtAuthentication(builder.Configuration);
 
 if (builder.Environment.IsDevelopment())
 {
@@ -21,23 +21,6 @@ if (builder.Environment.IsDevelopment())
 
 var app = builder.Build();
 
-/*
- Запрос клиента
-     │
-     ▼
-┌─────────────────────────────────────┐
-│  UseExceptionHandling()  ← ПЕРВЫМ   │  ← ловит ВСЁ, что ниже
-├─────────────────────────────────────┤
-│  UseSwagger / UseSwaggerUI          │
-├─────────────────────────────────────┤
-│  UseHttpsRedirection()              │
-├─────────────────────────────────────┤
-│  MapControllers()                   │  ← здесь возникают исключения
-└─────────────────────────────────────┘
-     │
-     ▼
-Ответ клиента
- */
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 
 if (app.Environment.IsDevelopment())
@@ -46,10 +29,12 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
-// Схема БД создаётся миграциями EF Core (Migrate()), а не EnsureCreated().
 await app.Services.ApplyMigrationsAndSeedAsync();
 
 app.UseHttpsRedirection();
+
+app.UseAuthentication();
+app.UseAuthorization();
 
 app.MapControllers();
 

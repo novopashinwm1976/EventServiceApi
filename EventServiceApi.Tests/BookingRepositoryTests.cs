@@ -210,4 +210,26 @@ public class BookingRepositoryTests(PostgreSqlFixture fixture) : IntegrationTest
         var found = await _bookingRepository.GetByIdAsync(booking.Id);
         Assert.Null(found);
     }
+
+    private async Task<User> SeedUserAsync(string login = "tester")
+    {
+        var user = new User(login, "hash", UserRole.User);
+        Context.Users.Add(user);
+        await Context.SaveChangesAsync();
+        return user;
+    }
+
+    private async Task<Booking> SeedBookingAsync(Guid eventId, Guid userId, BookingStatus status = BookingStatus.Pending)
+    {
+        var booking = new Booking
+        {
+            EventId = eventId,
+            UserId = userId,
+            Status = status,
+            CreatedAt = DateTime.UtcNow
+        };
+        await _bookingRepository.AddAsync(booking);
+        await _bookingRepository.SaveChangesAsync();
+        return booking;
+    }
 }

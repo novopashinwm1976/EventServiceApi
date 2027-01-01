@@ -31,6 +31,7 @@ public abstract class IntegrationTestBase : IAsyncLifetime
         // Приводим БД к чистому состоянию перед каждым тестом.
         // Порядок важен: сначала дочерние (Bookings), затем родительские (Events).
         await Context.Bookings.ExecuteDeleteAsync();
+        await Context.Users.ExecuteDeleteAsync();
         await Context.Events.ExecuteDeleteAsync();
     }
 

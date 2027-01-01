@@ -3,6 +3,7 @@ using EventServiceApi.Application.DTO;
 using EventServiceApi.Domain.Models;
 
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 
 namespace EventServiceApi.Presentation.Controllers;
 
@@ -62,6 +63,7 @@ public class EventsController(IEventService eventService, ILogger<EventsControll
     /// Создание события
     /// </summary>
     [HttpPost]
+    [Authorize(Roles = "Admin")]
     [ProducesResponseType(typeof(EventResponse), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<EventResponse>> CreateEvent([FromBody] EventDto eventDto)
@@ -78,6 +80,7 @@ public class EventsController(IEventService eventService, ILogger<EventsControll
     /// Изменение события по идентификатору
     /// </summary>
     [HttpPut("{id:guid}")]
+    [Authorize(Roles = "Admin")]
     [ProducesResponseType(typeof(EventResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
@@ -98,6 +101,7 @@ public class EventsController(IEventService eventService, ILogger<EventsControll
     /// Удаление события по идентификатору
     /// </summary>
     [HttpDelete("{id:guid}")]
+    [Authorize(Roles = "Admin")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> DeleteEvent(Guid id)

@@ -23,7 +23,7 @@ public class BookingService(
     /// <summary>
     /// Число активных бронирований на пользователя
     /// </summary>
-    public const int MaxActiveBookingsPerUser = 100;
+    public const int MaxActiveBookingsPerUser = 10;
     
     // Статический lock: защищает от гонок при резервировании мест
     // даже при нескольких экземплярах сервиса в одном процессе.

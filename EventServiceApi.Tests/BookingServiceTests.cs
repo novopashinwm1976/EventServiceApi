@@ -135,11 +135,13 @@ public class BookingServiceTests
     public async Task CreateBookingAsync_Limits_AreIndependentPerUser()
     {
         var (service, context) = BookingServiceFactory.Create();
-        var ev = SeedEvent(context, totalSeats: 100);
+        var ev = SeedEvent(context, totalSeats: 50);
         var userA = Guid.NewGuid();
         var userB = Guid.NewGuid();
 
-        for (int i = 0; i < BookingService.MaxActiveBookingsPerUser; i++)
+        Assert.Equal(10, BookingService.MaxActiveBookingsPerUser);
+
+        for (int i = 0; i < 10; i++)
             await service.CreateBookingAsync(ev.Id, userA);
 
         // userB не затронут лимитом userA

@@ -27,25 +27,26 @@ public class BookingRepositoryTests(PostgreSqlFixture fixture) : IntegrationTest
     // Вспомогательные методы
     // ------------------------------------------------------------------
 
-    private async Task<Event> SeedEventAsync(int totalSeats = 10)
+    private async Task<User> SeedUserAsync(string? login = null)
     {
-        var ev = new Event(
-            "Тестовое событие",
-            "Описание",
-            DateTime.UtcNow.AddHours(1),
-            DateTime.UtcNow.AddHours(2),
-            totalSeats);
-
-        await _eventRepository.AddAsync(ev);
-        await _eventRepository.SaveChangesAsync();
-        return ev;
+        var user = new User(login ?? $"user_{Guid.NewGuid():N}", "hash", UserRole.User);
+        Context.Users.Add(user);
+        await Context.SaveChangesAsync();
+        return user;
     }
 
     private async Task<Booking> SeedBookingAsync(Guid eventId, BookingStatus status = BookingStatus.Pending)
     {
+        var user = await SeedUserAsync();
+        return await SeedBookingAsync(eventId, user.Id, status);
+    }
+
+    private async Task<Booking> SeedBookingAsync(Guid eventId, Guid userId, BookingStatus status = BookingStatus.Pending)
+    {
         var booking = new Booking
         {
             EventId = eventId,
+            UserId = userId,
             Status = status,
             CreatedAt = DateTime.UtcNow
         };
@@ -53,6 +54,14 @@ public class BookingRepositoryTests(PostgreSqlFixture fixture) : IntegrationTest
         await _bookingRepository.AddAsync(booking);
         await _bookingRepository.SaveChangesAsync();
         return booking;
+    }
+
+    private async Task<Event> SeedEventAsync()
+    {
+        var ev = new Event($"Event {Guid.NewGuid():N}","", DateTime.UtcNow, DateTime.UtcNow.AddHours(1), 10);
+        await _eventRepository.AddAsync(ev);
+        await _eventRepository.SaveChangesAsync();
+        return ev;
     }
 
     // ==================================================================
@@ -88,9 +97,11 @@ public class BookingRepositoryTests(PostgreSqlFixture fixture) : IntegrationTest
     public async Task AddAsync_PersistsBookingToDatabase()
     {
         var ev = await SeedEventAsync();
+        var user = await SeedUserAsync();
         var booking = new Booking
         {
             EventId = ev.Id,
+            UserId = user.Id,
             Status = BookingStatus.Pending,
             CreatedAt = DateTime.UtcNow
         };
@@ -98,7 +109,6 @@ public class BookingRepositoryTests(PostgreSqlFixture fixture) : IntegrationTest
         await _bookingRepository.AddAsync(booking);
         await _bookingRepository.SaveChangesAsync();
 
-        // Проверяем через отдельный контекст, что запись реально в БД.
         var options = new DbContextOptionsBuilder<AppDbContext>()
             .UseNpgsql(Context.Database.GetConnectionString())
             .Options;
@@ -107,6 +117,7 @@ public class BookingRepositoryTests(PostgreSqlFixture fixture) : IntegrationTest
 
         Assert.NotNull(saved);
         Assert.Equal(ev.Id, saved!.EventId);
+        Assert.Equal(user.Id, saved.UserId);
         Assert.Equal(BookingStatus.Pending, saved.Status);
     }
 
@@ -180,17 +191,16 @@ public class BookingRepositoryTests(PostgreSqlFixture fixture) : IntegrationTest
     [Fact]
     public async Task AddAsync_WithNonExistentEvent_ThrowsDbUpdateException()
     {
-        // Это подтверждает, что FK bookings.event_id → events.id реально создан миграцией.
+        var user = await SeedUserAsync();
         var booking = new Booking
         {
             EventId = Guid.NewGuid(), // несуществующее событие
+            UserId = user.Id,
             Status = BookingStatus.Pending,
             CreatedAt = DateTime.UtcNow
         };
 
-        await _bookingRepository.AddAsync(booking);
-
-        await Assert.ThrowsAsync<DbUpdateException>(() => _bookingRepository.SaveChangesAsync());
+        await Assert.ThrowsAsync<DbUpdateException>(() => _bookingRepository.AddAsync(booking));
     }
 
     // ==================================================================
@@ -209,5 +219,6 @@ public class BookingRepositoryTests(PostgreSqlFixture fixture) : IntegrationTest
         // Бронь должна быть удалена каскадно.
         var found = await _bookingRepository.GetByIdAsync(booking.Id);
         Assert.Null(found);
-    }
+    } 
+   
 }

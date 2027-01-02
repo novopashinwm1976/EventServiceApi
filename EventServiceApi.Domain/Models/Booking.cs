@@ -18,6 +18,11 @@ public class Booking
     public Guid EventId { get; set; }
 
     /// <summary>
+    /// Идентификатор пользователя-владельца брони
+    /// </summary>
+    public Guid UserId { get; set; }
+
+    /// <summary>
     /// Статус бронирования
     /// </summary>
     public BookingStatus Status { get; set; }
@@ -36,6 +41,11 @@ public class Booking
     /// Событие, к которому относится бронь (навигационное свойство EF Core)
     /// </summary>
     public Event? Event { get; set; }
+
+    /// <summary>
+    /// Пользователь, владелец брони
+    /// </summary>
+    public User? User { get; set; }
 
     /// <summary>
     /// Подтверждает бронь. Устанавливает статус Confirmed и время обработки.
@@ -62,6 +72,21 @@ public class Booking
                 $"Cannot reject booking in status {Status}. Only Pending bookings can be rejected.");
 
         Status = BookingStatus.Rejected;
+        ProcessedAt = DateTime.UtcNow;
+    }
+
+    /// <summary>
+    /// Отменяет бронь. Защищена от повторной отмены.
+    /// </summary>
+    public void Cancel()
+    {
+        if (Status == BookingStatus.Cancelled)
+            throw new InvalidOperationException("Бронь уже отменена.");
+
+        if (Status == BookingStatus.Rejected)
+            throw new InvalidOperationException("Нельзя отменить отклонённую бронь.");
+
+        Status = BookingStatus.Cancelled;
         ProcessedAt = DateTime.UtcNow;
     }
 }

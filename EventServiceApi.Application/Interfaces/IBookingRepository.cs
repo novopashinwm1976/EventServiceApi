@@ -16,6 +16,9 @@ public interface IBookingRepository
     /// <summary>Добавить бронирование (без сохранения).</summary>
     Task AddAsync(Booking entity, CancellationToken ct = default);
 
-    /// <summary>Сохранить изменения.</summary>
+    /// <summary>Количество активных (Pending + Confirmed) броней пользователя.</summary>
+    Task<int> CountActiveByUserIdAsync(Guid userId, CancellationToken ct = default);
+
+    /// <summary> Сохранить изменения в базе данных </summary>
     Task SaveChangesAsync(CancellationToken ct = default);
 }

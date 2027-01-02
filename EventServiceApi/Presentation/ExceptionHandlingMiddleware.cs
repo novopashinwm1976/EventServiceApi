@@ -1,5 +1,7 @@
 ﻿using System.Text.Json;
 
+using EventServiceApi.Domain.Exceptions;
+
 using Microsoft.AspNetCore.Mvc;
 
 namespace EventServiceApi.Presentation.Middleware;
@@ -103,12 +105,13 @@ public class ExceptionHandlingMiddleware(RequestDelegate next, ILogger<Exception
     {
         NotFoundException => (StatusCodes.Status404NotFound, "Событие не найдено", exception.Message),
         NoAvailableSeatsException => (StatusCodes.Status409Conflict, "Нет свободных мест", "Нет свободных мест"),
-        ArgumentNullException or ArgumentException => (StatusCodes.Status400BadRequest, "Некорректные аргументы запроса", "Некорректные аргументы запроса"),
-
+        EventAlreadyStartedException => (StatusCodes.Status400BadRequest, "Событие уже началось", exception.Message),
+        BookingLimitExceededException => (StatusCodes.Status409Conflict, "Превышен лимит броней", exception.Message),
+        ForbiddenException => (StatusCodes.Status403Forbidden, "Доступ запрещён", exception.Message),
+        UnauthorizedAccessException => (StatusCodes.Status401Unauthorized, "Требуется аутентификация", "Пользователь не аутентифицирован"),
+        InvalidOperationException => (StatusCodes.Status400BadRequest, "Некорректная операция", exception.Message),
+        ArgumentNullException or ArgumentException => (StatusCodes.Status400BadRequest, "Некорректные аргументы запроса", exception.Message),
         KeyNotFoundException => (StatusCodes.Status404NotFound, "Ресурс не найден", "Ресурс не найден"),
-
-        // Всё остальное — непредвиденная ошибка → 500.
-        // Детали исключения НЕ отдаём клиенту (только в лог).
         _ => (StatusCodes.Status500InternalServerError, "Внутренняя ошибка сервера", "Произошла непредвиденная ошибка. Обратитесь в поддержку, указав traceId.")
     };
 }

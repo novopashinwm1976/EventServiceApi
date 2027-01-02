@@ -46,6 +46,45 @@ dotnet ef migrations add <Name> \
 dotnet ef migrations add <Name>
 ```
 
+## Ролевая модель и разграничение прав
+
+В системе две роли: `User` и `Admin`.
+
+| Действие | Аноним | User | Admin |
+|---|---|---|---|
+| `GET /events`, `GET /events/{id}` | ✅ | ✅ | ✅ |
+| `POST /events`, `PUT /events/{id}`, `DELETE /events/{id}` | 401 | 403 | ✅ |
+| `POST /events/{id}/book` | 401 | ✅ | ✅ |
+| `GET /bookings/{id}` | 401 | ✅ | ✅ |
+| `DELETE /bookings/{id}` | 401 | только своя (иначе 403) | любая |
+
+Правила бронирования:
+- нельзя бронировать событие, которое уже началось → **400**;
+- не более **10 активных** (Pending + Confirmed) броней у одного пользователя → **409**;
+- нет свободных мест → **409**;
+- отмена чужой брони без прав администратора → **403**;
+- повторная отмена → **400**.
+
+## JWT: получение токена через Swagger
+
+1. `POST /auth/register` с телом `{ "login": "admin", "password": "pass", "role": "Admin" }` → 204.
+2. `POST /auth/login` с телом `{ "login": "admin", "password": "pass" }` → 200 `{ "token": "..." }`.
+3. Нажмите **Authorize** в Swagger UI и вставьте токен (без префикса `Bearer`).
+4. Теперь защищённые эндпоинты доступны с вашей ролью.
+
+## Настройка JWT
+
+Параметры задаются в `appsettings.json`, секция `Jwt`:
+```
+json
+"Jwt": {
+  "Secret": "…",
+  "Issuer": "EventServiceApi",
+  "Audience": "EventServiceApi.Client",
+  "LifetimeMinutes": 60
+}
+```
+
 ## Инструкция по запуску проекта
 
 1. Установите .NET SDK версии 10.0 или выше. Вы можете скачать его с официального сайта [.NET](https://dotnet.microsoft.com/download/dotnet/10.0).

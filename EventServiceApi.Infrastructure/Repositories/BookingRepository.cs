@@ -34,11 +34,17 @@ public class BookingRepository(AppDbContext context) : IBookingRepository
     public async Task AddAsync(Booking entity, CancellationToken ct = default)
     {
         await _context.Bookings.AddAsync(entity, ct);
+        await _context.SaveChangesAsync(ct);
     }
 
     /// <inheritdoc />
-    public async Task SaveChangesAsync(CancellationToken ct = default)
+    public async Task<int> CountActiveByUserIdAsync(Guid userId, CancellationToken ct = default)
     {
-        await _context.SaveChangesAsync(ct);
+        return await _context.Bookings
+            .CountAsync(b => b.UserId == userId &&
+                (b.Status == BookingStatus.Pending || b.Status == BookingStatus.Confirmed), ct);
     }
+
+    /// <inheritdoc/>
+    public async Task SaveChangesAsync(CancellationToken ct = default) => await _context.SaveChangesAsync(ct);
 }
